@@ -321,6 +321,22 @@ if(KESTREL_BUILD_TESTS)
   set_target_properties(kestrel_tests PROPERTIES ENABLE_EXPORTS ON)
   add_test(NAME kestrel_tests COMMAND kestrel_tests)
 
+  # File playback through the hardware decoder (skips its CUDA cases without a GPU).
+  if(KESTREL_WITH_FFMPEG)
+    add_executable(kestrel_hwdec_tests tests/test_main.cpp tests/test_hwdec.cpp
+      src/io/ffmpeg_source.cpp src/io/pl_libav_impl.c src/io/spdif.cpp)
+    target_link_libraries(kestrel_hwdec_tests PRIVATE kestrel_core PkgConfig::LIBAV PkgConfig::PLACEBO)
+    target_compile_definitions(kestrel_hwdec_tests PRIVATE KESTREL_WITH_FFMPEG=1
+      KESTREL_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/data")
+    if(KESTREL_WITH_ALSA)
+      target_sources(kestrel_hwdec_tests PRIVATE src/io/audio_alsa.cpp)
+      target_link_libraries(kestrel_hwdec_tests PRIVATE PkgConfig::ALSA)
+      target_compile_definitions(kestrel_hwdec_tests PRIVATE KESTREL_WITH_ALSA=1)
+    endif()
+    add_test(NAME kestrel_hwdec_tests COMMAND kestrel_hwdec_tests)
+    set_tests_properties(kestrel_hwdec_tests PROPERTIES TIMEOUT 120)
+  endif()
+
   # Stand-in plugins for the plugin loader tests (current and a mismatched ABI).
   foreach(variant "kestrel-fake-flow:" "kestrel-fake-flow-old:FAKE_ABI=999")
     string(REPLACE ":" ";" parts "${variant}")
