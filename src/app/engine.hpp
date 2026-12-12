@@ -127,6 +127,7 @@ private:
     // Output rate for the open source from the display's modes; again when
     // Motion is turned on or off, or Output rate / Refresh change.
     void pick_output_rate(bool interp_on);
+    DisplayMode choose_mode(bool interp_on) const;
     int tracker_memory_frames() const; // tonemap.scene_memory_s in frames of the source
     float tracker_target_speed() const; // tonemap.target_speed in stops per source frame
     double now() const;
@@ -190,6 +191,7 @@ private:
     float rate_for_refresh_ = -1, rate_for_target_ = -1;
     double rate_for_fps_ = -1;
     int rate_for_interp_ = -1;
+    int rate_for_upscale_ = -1, rate_for_w_ = -1, rate_for_h_ = -1;
 
     std::deque<std::unique_ptr<FrameRecord>> recs_;
     std::vector<WorkingFrame> pool_;

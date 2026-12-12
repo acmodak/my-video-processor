@@ -55,8 +55,10 @@ What Kestrel does with the menus:
 - keys from the remote go to Kodi (see "Remote control" below);
 - shown whole (aspect `fit`, even when films use NLS), no bar detection, no
   motion, no look-ahead (game mode), so the menus answer the remote at once;
-- the display keeps its current mode: after a 23.976 Hz film the menus stay at
-  23.976 Hz rather than switching to 60;
+- the display keeps its refresh rate: after a 23.976 Hz film the menus stay at
+  23.976 Hz rather than switching to 60. The size follows Kodi's picture
+  (1920x1080, or the configured size when upscaling), so after a small film
+  the menus do not stay at its size;
 - in HDR10 output, white in the menus sits at 203 nits (SDR reference white);
 - the room event `playback` is `menu` (not `playing`), and `input` is `kodi`,
   so lights and masking can tell menus from films.

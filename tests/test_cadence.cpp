@@ -55,6 +55,32 @@ TEST(choose_refresh_prefers_exact_multiples)
     CHECK_NEAR(choose_refresh(24000.0 / 1001, 0, modes), 23.976, 1e-6);
 }
 
+TEST(output_size_follows_the_source_unless_upscaling)
+{
+    // An LG 4K TV's sizes.
+    const std::vector<OutputSize> tv = {{3840, 2160}, {4096, 2160}, {2560, 1440}, {1920, 1080},
+                                        {1280, 720},  {720, 576},   {720, 480}};
+    const OutputSize uhd{3840, 2160};
+    // Upscaling on: the configured size, whatever the source.
+    CHECK(choose_output_size(1920, 1080, uhd, true, tv) == uhd);
+    CHECK(choose_output_size(720, 480, uhd, true, tv) == uhd);
+    // Off: the source's own size...
+    CHECK(choose_output_size(1920, 1080, uhd, false, tv) == (OutputSize{1920, 1080}));
+    CHECK(choose_output_size(3840, 2160, uhd, false, tv) == uhd);
+    CHECK(choose_output_size(1280, 720, uhd, false, tv) == (OutputSize{1280, 720}));
+    CHECK(choose_output_size(720, 576, uhd, false, tv) == (OutputSize{720, 576}));
+    // ...or the smallest mode that holds it (cropped scope remux, odd sizes).
+    CHECK(choose_output_size(1920, 800, uhd, false, tv) == (OutputSize{1920, 1080}));
+    CHECK(choose_output_size(1440, 1080, uhd, false, tv) == (OutputSize{1920, 1080}));
+    CHECK(choose_output_size(3840, 1600, uhd, false, tv) == uhd);
+    // Never above the configured size (4096 wide is a mode, but not chosen).
+    CHECK(choose_output_size(4096, 2160, uhd, false, tv) == uhd);
+    CHECK(choose_output_size(3840, 2160, OutputSize{1920, 1080}, false, tv) == (OutputSize{1920, 1080}));
+    // Unknown source size (idle, capture without a signal), or no mode list.
+    CHECK(choose_output_size(0, 0, uhd, false, tv) == uhd);
+    CHECK(choose_output_size(1920, 1080, uhd, false, {}) == uhd);
+}
+
 TEST(choose_refresh_half_steps_when_interpolating)
 {
     // 4K over HDMI 2.0 (GTX 1070 + LG): nothing above 60 Hz.

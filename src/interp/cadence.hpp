@@ -88,6 +88,19 @@ bool rate_slips(double source_fps, double output_hz);
 bool standard_rate(double hz);
 double choose_refresh(double source_fps, double target_hz, const std::vector<double> &available);
 
+// Choose the output size. With `upscale`: the configured display size (the
+// picture is enlarged here, e.g. a 1080p film on a 4K output). Without: the
+// smallest size the display offers that holds the whole source and is no
+// larger than the configured size, so the display gets the film at its own
+// resolution (1920x800 -> 1920x1080). The configured size when the source is
+// larger than every such mode, its size is not known (0), or no modes are listed.
+struct OutputSize {
+    int width = 0, height = 0;
+    bool operator==(const OutputSize &o) const { return width == o.width && height == o.height; }
+};
+OutputSize choose_output_size(int source_w, int source_h, OutputSize configured, bool upscale,
+                              const std::vector<OutputSize> &available);
+
 // The ideal sequence of steps for a constant source rate and refresh, for tests
 // and for the status page ("24 -> 120: 5 steps per frame").
 std::vector<CadenceStep> ideal_cadence(double source_fps, double refresh_hz, int steps,

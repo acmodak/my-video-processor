@@ -241,18 +241,14 @@ bool Engine::init()
             return false;
     }
 
-    // Output rate: the source rate, or an exact multiple near the interpolation target.
+    // Output rate: the source rate, or an exact multiple near the interpolation
+    // target. Output size: the source's own unless upscaling (choose_mode).
     const double fps = snap_frame_rate(src_info_.fps > 0 ? src_info_.fps : 24.0);
     double target = settings_.display.refresh_hz > 0 ? settings_.display.refresh_hz
                     : settings_.interp.enabled       ? settings_.interp.target_hz
                                                      : 0.0;
     if (sink_) {
-        std::vector<double> rates;
-        for (auto &m : sink_->modes())
-            if (m.width == want.width && m.height == want.height)
-                rates.push_back(m.refresh);
-        double hz = choose_refresh(fps, target, rates);
-        sink_->set_mode({want.width, want.height, hz});
+        sink_->set_mode(choose_mode(settings_.interp.enabled));
         out_hz_ = sink_->mode().refresh;
     } else {
         out_hz_ = target > 0 ? fps * std::max(1.0, std::round(target / fps)) : fps;
@@ -265,6 +261,9 @@ bool Engine::init()
     rate_for_refresh_ = settings_.display.refresh_hz;
     rate_for_target_ = settings_.interp.target_hz;
     rate_for_interp_ = settings_.interp.enabled;
+    rate_for_upscale_ = settings_.scaling.upscale;
+    rate_for_w_ = src_info_.width;
+    rate_for_h_ = src_info_.height;
 
     applied_version_ = 0; // force apply
     apply_settings_if_changed();
@@ -414,17 +413,23 @@ void Engine::apply_settings_if_changed()
             settings_.interp.enabled = false;
             interp_wanted = false;
         }
-        // Motion turned on or off, Output rate / Refresh changed while a film
-        // plays, or a capture source changed its rate: the display rate follows.
+        // Motion turned on or off, Output rate / Refresh / Upscale changed while
+        // a film plays, or a capture source changed its rate or size: the
+        // display mode follows.
         if (source_ && rate_for_interp_ >= 0 &&
             (int(interp_wanted) != rate_for_interp_ || settings_.display.refresh_hz != rate_for_refresh_ ||
-             src_info_.fps != rate_for_fps_ ||
+             src_info_.fps != rate_for_fps_ || int(settings_.scaling.upscale) != rate_for_upscale_ ||
+             src_info_.width != rate_for_w_ || src_info_.height != rate_for_h_ ||
              (interp_wanted && settings_.interp.target_hz != rate_for_target_))) {
             const double before = out_hz_;
+            const DisplayMode was = sink_->mode();
             pick_output_rate(interp_wanted);
-            if (std::fabs(out_hz_ - before) > 0.001) {
-                KLOGI("engine", "output rate %.3f -> %.3f Hz (motion %s)", before, out_hz_, interp_wanted ? "on" : "off");
-                first_present_ = true; // restart the clock and refresh timing at the new rate
+            const DisplayMode now_mode = sink_->mode();
+            if (std::fabs(out_hz_ - before) > 0.001 || now_mode.width != was.width || now_mode.height != was.height) {
+                KLOGI("engine", "output %dx%d @ %.3f -> %dx%d @ %.3f Hz (motion %s, upscale %s)", was.width,
+                      was.height, before, now_mode.width, now_mode.height, out_hz_, interp_wanted ? "on" : "off",
+                      settings_.scaling.upscale ? "on" : "off");
+                first_present_ = true; // restart the clock and refresh timing at the new mode
             }
         }
         // Display queue: frames rendered ahead of their refresh. Game mode keeps
@@ -594,13 +599,14 @@ bool Engine::ingest_one(bool block)
             KLOGI("engine", "%s: now %dx%d %.3f Hz %s", si.description.c_str(), si.width, si.height, si.fps,
                   rec->hdr ? "HDR" : "SDR");
             const bool rate_changed = std::fabs(si.fps - src_info_.fps) > 0.001;
+            const bool size_changed = si.width != src_info_.width || si.height != src_info_.height;
             {
                 std::lock_guard<std::mutex> lk(status_m_);
                 src_info_ = si;
                 src_info_.hdr = rec->hdr;
             }
-            if (rate_changed)
-                settings_version_++; // re-evaluates game mode and the output rate
+            if (rate_changed || size_changed)
+                settings_version_++; // re-evaluates game mode and the output mode
         }
         if (signal_lost_.exchange(false)) {
             const SourceInfo si = source_->info();
@@ -1541,8 +1547,10 @@ void Engine::restart_source()
     resume_at_ = -1;
     // Follow the new source's frame rate.
     pick_output_rate(settings_.interp.enabled);
-    KLOGI("engine", "input switched: %s (%.3f fps -> %.3f Hz)", src_info_.description.c_str(),
-          snap_frame_rate(src_info_.fps > 0 ? src_info_.fps : 24.0), out_hz_);
+    const DisplayMode om = sink_->mode();
+    KLOGI("engine", "input switched: %s (%dx%d %.3f fps -> %dx%d %.3f Hz, upscale %s)", src_info_.description.c_str(),
+          src_info_.width, src_info_.height, snap_frame_rate(src_info_.fps > 0 ? src_info_.fps : 24.0), om.width,
+          om.height, out_hz_, settings_.scaling.upscale ? "on" : "off");
 }
 
 void Engine::pick_output_rate(bool interp_on)
@@ -1551,27 +1559,51 @@ void Engine::pick_output_rate(bool interp_on)
     rate_for_refresh_ = settings_.display.refresh_hz;
     rate_for_target_ = settings_.interp.target_hz;
     rate_for_interp_ = interp_on;
+    rate_for_upscale_ = settings_.scaling.upscale;
+    rate_for_w_ = src_info_.width;
+    rate_for_h_ = src_info_.height;
     if (!sink_ || !sink_->realtime() || !source_)
         return;
-    // Kodi's menus have no rate of their own: keep the display's current mode,
-    // so going back to the menus after a film does not switch the display.
+    DisplayMode want = choose_mode(interp_on);
+    // Kodi's menus have no rate of their own: keep the display's refresh, so
+    // going back to the menus after a film does not switch it. The size still
+    // follows Kodi's picture (1920x1080, or the configured size when
+    // upscaling): after a small film the menus must not stay at, say, 640x480.
     if (open_input_.source == "kodi") {
-        out_hz_ = sink_->mode().refresh;
-        return;
+        const DisplayMode cur = sink_->mode();
+        for (const DisplayMode &m : sink_->modes())
+            if (m.width == want.width && m.height == want.height && std::fabs(m.refresh - cur.refresh) < 0.01) {
+                want.refresh = m.refresh;
+                break;
+            }
     }
+    const DisplayMode cur = sink_->mode();
+    if (want.width != cur.width || want.height != cur.height || std::fabs(want.refresh - cur.refresh) > 0.001)
+        sink_->set_mode(want);
+    out_hz_ = sink_->mode().refresh;
+}
+
+// The display mode for the current source: its own size unless upscaling (see
+// choose_output_size), at the refresh choose_refresh picks among that size's rates.
+DisplayMode Engine::choose_mode(bool interp_on) const
+{
     const double fps = snap_frame_rate(src_info_.fps > 0 ? src_info_.fps : 24.0);
     const double target = settings_.display.refresh_hz > 0 ? settings_.display.refresh_hz
                           : interp_on                       ? settings_.interp.target_hz
                                                             : 0.0;
+    const std::vector<DisplayMode> modes = sink_->modes();
+    std::vector<OutputSize> sizes;
+    for (const DisplayMode &m : modes)
+        if (std::find(sizes.begin(), sizes.end(), OutputSize{m.width, m.height}) == sizes.end())
+            sizes.push_back({m.width, m.height});
+    const OutputSize size = choose_output_size(src_info_.width, src_info_.height,
+                                               {settings_.display.width, settings_.display.height},
+                                               settings_.scaling.upscale, sizes);
     std::vector<double> rates;
-    const DisplayMode cur = sink_->mode();
-    for (auto &m : sink_->modes())
-        if (m.width == cur.width && m.height == cur.height)
+    for (const DisplayMode &m : modes)
+        if (m.width == size.width && m.height == size.height)
             rates.push_back(m.refresh);
-    const double hz = choose_refresh(fps, target, rates);
-    if (std::fabs(hz - cur.refresh) > 0.001)
-        sink_->set_mode({cur.width, cur.height, hz});
-    out_hz_ = sink_->mode().refresh;
+    return {size.width, size.height, choose_refresh(fps, target, rates)};
 }
 
 // A screen's swapchain reports a generic colour space (usually sRGB). What goes

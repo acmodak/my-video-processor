@@ -168,6 +168,7 @@
   "antiringing": 0.6000000238418579,
   "deband": true,
   "downscaler": "mitchell",
+  "upscale": false,
   "upscaler": "ewa_lanczossharp"
  },
  "server": {
