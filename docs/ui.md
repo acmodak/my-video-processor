@@ -693,7 +693,9 @@ menu. Turning it off carries on with the film. It is never saved as on.
 | Loop file | on / off | off | Start the file again at its end. |
 | After a film | idle, kodi | idle | What the screen goes back to when a film stops (the remote's Back/Stop, or the end of a film started from Kodi): **idle** (black; a Kodi window on the desktop shows again) or **kodi** (Kodi's menus through Kestrel). |
 | Remote control | auto, on, off | auto | Read the remote straight from the box's input devices (USB IR receivers such as FLIRC, MCE remotes, keyboards; they are grabbed, so the console does not see them). **auto:** with the direct display output. While Kodi's menus are shown the keys go to Kodi; during a film, to Kestrel. The kestrel user needs group `input` (the package adds it). |
-| Kodi compositor | path | /run/kestrel-kodi | For source kodi: the folder of the headless sway Kodi runs in (`kestrel-kodi.service`), or its Wayland socket. |
+| Kodi runs in | kestrel, sway | kestrel | **kestrel:** Kestrel hosts Kodi itself (a small Wayland server; Kodi's GPU pictures are used directly; `kestrel-kodi.service`). **sway:** the older way, Kodi in a headless sway, copied; does not work on NVIDIA. |
+| Kodi socket | path | /run/kestrel/kodi-wayland | Where Kestrel listens for Kodi (Kodi runs in = kestrel). |
+| sway compositor | path | /run/kestrel-kodi | Kodi runs in = sway only: the folder of the headless sway, or its Wayland socket. |
 | Hardware decoding | auto, cuda, vaapi, vulkan, v4l2request, no | auto | **auto** tries the Nvidia decoder, then VA-API, Vulkan and V4L2 request (ARM boards; needs an FFmpeg built with it, see `docs/build.md`), and falls back to the CPU. |
 | DeckLink device | 0 to 15 | 0 | Which DeckLink input, when there is more than one. |
 | V4L2 device | path | /dev/video0 | Which V4L2 device, for source v4l2. `v4l2-ctl --list-devices` lists them. |

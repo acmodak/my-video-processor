@@ -102,3 +102,15 @@ TEST(remote_device_choice)
     CHECK(merge_settings(s, {{"input", {{"remote", "bogus"}}}}).input.remote == "auto");
     CHECK(merge_settings(s, {{"input", {{"remote", "off"}}}}).input.remote == "off");
 }
+
+TEST(kodi_host_settings)
+{
+    Settings d;
+    CHECK(d.input.kodi_host == "kestrel"); // Kestrel hosts Kodi unless told otherwise
+    CHECK(d.input.kodi_socket == "/run/kestrel/kodi-wayland");
+    CHECK(merge_settings(d, {{"input", {{"kodi_host", "sway"}}}}).input.kodi_host == "sway");
+    CHECK(merge_settings(d, {{"input", {{"kodi_host", "weston"}}}}).input.kodi_host == "kestrel");
+    auto sc = settings_schema();
+    CHECK(sc["input.kodi_host"]["type"] == "choice");
+    CHECK(sc["input.kodi_socket"]["type"] == "string");
+}

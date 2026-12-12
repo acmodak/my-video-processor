@@ -43,10 +43,12 @@ weaker than with the direct output.
 
 ## Kodi inside Kestrel
 
-Kodi runs in a headless compositor (sway, with one 1920x1080 output and Kodi
-full screen on it); nothing of it reaches a real screen. Kestrel's input source
-`kodi` copies that output 60 times a second and shows it like any other
-picture. When you play a film, Kodi starts `kestrel-play` as before; the input
+Kestrel hosts Kodi itself: it runs a small Wayland server that Kodi connects
+to (`kodi --windowing=wayland`), always full screen at 1920x1080. Kodi draws
+on the GPU and hands its pictures over as GPU buffers, which Kestrel uses
+directly; nothing of Kodi reaches a real screen except through Kestrel. Kestrel
+asks Kodi for 60 pictures a second while the menus are shown and 2 a second
+during a film, so Kodi costs next to nothing then. When you play a film, Kodi starts `kestrel-play` as before; the input
 switches to the film, and back to Kodi's menus when it ends or you stop it.
 
 What Kestrel does with the menus:
@@ -61,17 +63,19 @@ What Kestrel does with the menus:
 
 ### Set up
 
-1. Install sway and Kodi: `sudo apt install sway kodi`.
-2. Start Kodi for Kestrel (it runs as the `kestrel` user, with its own settings
-   in `/var/lib/kestrel/kodi/.kodi`, and installs the player file there on first
-   start):
+1. Install Kodi: `sudo apt install kodi`. (No compositor is needed.)
+2. In the web UI, Input: **Source** `kodi`, **After a film** `kodi`, then
+   Save. Kestrel now listens for Kodi on `/run/kestrel/kodi-wayland` (Input →
+   Kodi; **Kodi runs in** is `kestrel`).
+3. Start Kodi for Kestrel (it runs as the `kestrel` user, with its own
+   settings in `/var/lib/kestrel/kodi/.kodi`, and installs the player file
+   there on first start):
    ```sh
    sudo systemctl enable --now kestrel-kodi
-   ls /run/kestrel-kodi        # a wayland-N socket appears
+   journalctl -u kestreld | grep kodi   # "Kodi's window is open", "Kodi's picture 1920x1080 (GPU buffer)"
    ```
-3. In the web UI, Input: **Source** `kodi`, **After a film** `kodi`, then Save.
-   (`input.kodi_display` is already `/run/kestrel-kodi`.) Or from the shell:
-   `kestreld -i kodi:/run/kestrel-kodi ...` for a quick try.
+   If kestreld restarts, Kodi loses its screen and exits; the service starts
+   it again.
 4. Kodi settings worth changing (Settings → System):
    - **Audio:** set the output device away from the HDMI device Kestrel uses
      (`audio.device`), or Kodi and Kestrel will fight over it; turn GUI sounds
@@ -84,7 +88,7 @@ What Kestrel does with the menus:
 Kestrel reads the remote itself and passes the keys on: **while Kodi's menus
 are shown, every key goes to Kodi; during a film, keys go to Kestrel** (seek,
 pause, Back to stop, Menu for Kestrel's own menu). Kodi needs no set-up: it
-gets ordinary key presses through a virtual keyboard on its compositor.
+gets ordinary key presses from Kestrel's keyboard (US layout).
 
 - **What works as a remote:** anything the kernel sees as an input device
   with arrow keys and a select key: a USB IR receiver such as FLIRC (program
@@ -110,16 +114,17 @@ gets ordinary key presses through a virtual keyboard on its compositor.
 
 ### What to check on the box (first run)
 
-- `journalctl -u kestrel-kodi`: sway and Kodi start on the NVIDIA card (sway
-  needs `--unsupported-gpu`, which the service passes).
-- `journalctl -u kestreld | grep kodi`: `connected to /run/kestrel-kodi/wayland-1`
-  and `picture 1920x1080`.
+- `journalctl -u kestrel-kodi`: Kodi starts and stays up (`kodi.log` is in
+  `/var/lib/kestrel/kodi/.kodi/temp/`).
+- `journalctl -u kestreld | grep kodi`: `hosting Kodi on /run/kestrel/kodi-wayland
+  (1920x1080, GPU buffers)`, then `Kodi's window is open` and `Kodi's picture
+  1920x1080 (GPU buffer)`. If it says `shared memory` instead, Kodi is drawing
+  on the CPU; if it says `cannot import Kodi's GPU buffer`, tell us the format
+  and modifier it names.
 - The menus on the screen: sharp, right colours, and in HDR output a comfortable
   brightness.
 - Cost: `kestrel-diag` / Debug → Load with the menus shown (GPU ms per refresh)
-  and `top` for sway and kestreld CPU. In this version every picture is read
-  back from the GPU by sway and uploaded again by Kestrel (8 MB at 1080p, 60
-  times a second); the next step removes that copy.
+  and `top` for Kodi and kestreld CPU.
 - Play a film from Kodi and stop it: the menus come back without the display
   switching modes (unless the film needed another rate).
 
@@ -128,22 +133,25 @@ gets ordinary key presses through a virtual keyboard on its compositor.
 The first program to open the card's display node (`/dev/dri/cardN`) gets the
 display, and Kestrel then cannot draw (its log says `cannot draw on the
 display: it is probably held by kodi.bin (…)`). Kodi opens one while starting,
-so `kestrel-kodi.service` hides the display nodes from Kodi and sway (they
-only need the render node to draw) and starts after kestreld. To see who
+so `kestrel-kodi.service` hides the display nodes from Kodi (it only needs
+the render node to draw) and starts after kestreld. To see who
 holds the display: `sudo sh -c 'grep -h " y " /sys/kernel/debug/dri/*/clients'`
 should show only `kestrel-present`.
 
-### How it works, and what comes next
+### How it works
 
-This version uses sway's screen-copy protocol (wlr-screencopy) through shared
-memory: simple, and works on any GPU. Ubuntu 24.04's cage (0.1.5) would be the
-lighter compositor, but it cannot size a headless output (it stays at 1280x720
-and crashes when changed), so sway is used.
+Kestrel's own Wayland server (`src/io/kodi_host.cpp`) offers Kodi what it
+needs and nothing more: a full-screen window (xdg-shell), shared memory and
+GPU buffers (linux-dmabuf, the formats and modifiers Kestrel's GPU can import,
+with its render node as the main device), one 60 Hz output, and a keyboard.
+Kodi only sends a picture when its screen changes; Kestrel keeps showing the
+last one, as any compositor does. Sub-windows and the clipboard are accepted
+but not used.
 
-The second step replaces sway: Kestrel itself becomes a small Wayland server
-that Kodi connects to, takes Kodi's GPU buffers directly (no copy), tells Kodi
-when to draw (60 fps while the menus are shown, paused during a film) and
-passes the remote's keys on.
+The older way, Kodi in a headless sway with its output copied
+(`input.kodi_host` = `sway`, `share/kestrel/kodi/sway.conf`), is still there,
+but does not work on NVIDIA's driver: sway's headless output has no GPU buffer
+sharing there, so Kodi's window never appears (blank menus).
 
 ## While playing
 

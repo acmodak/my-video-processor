@@ -708,6 +708,61 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+say "Kodi hosted by Kestrel: a client's picture and keys"
+# Kestrel is the compositor itself (input.kodi_host = kestrel, the default). A
+# terminal (foot) connects in Kodi's place: its background colour must come out
+# like the same colour played as video, and Kestrel's menu/info keys must
+# arrive as C and I.
+if command -v foot >/dev/null && grep -q 'kodi (hosted)' <("$K" --help 2>&1); then
+    HOST_RT="$WORK/host-run"; install -d -m 700 "$HOST_RT"
+    HSOCK="$HOST_RT/kodi-wayland"; KSOCK="$WORK/host.sock"
+    "$K" -c /dev/null --socket "$KSOCK" -i kodi -o null-paced \
+        -s "{\"display\":{\"width\":320,\"height\":180},\"input\":{\"kodi_socket\":\"$HSOCK\"}}" >"$WORK/host.log" 2>&1 &
+    KPID=$!
+    for _ in $(seq 100); do [[ -S "$HSOCK" && -S "$KSOCK" ]] && break; sleep 0.1; done
+    # (foot is given the socket's name inside XDG_RUNTIME_DIR, not a full path.)
+    XDG_RUNTIME_DIR="$HOST_RT" WAYLAND_DISPLAY=kodi-wayland \
+        foot -o colors.background=203050 bash -c "IFS= read -rn2 k; printf %s \"\$k\" > $WORK/host-keys.txt; sleep 60" \
+        >"$WORK/host-foot.log" 2>&1 &
+    FPID=$!
+    sleep 3
+    python3 - "$KSOCK" <<'PY'
+import json, socket, sys, time
+for k in ("menu", "info"):
+    s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
+    s.sendall((json.dumps({"cmd": "key", "name": k}) + "\n").encode()); s.recv(4096); s.close()
+    time.sleep(0.5)
+PY
+    sleep 1
+    grep -q "Kodi's picture 1920x1080 (shared memory)" "$WORK/host.log" && pass "the client's picture reaches the host" \
+        || { fail "host: no picture from the client"; tail -5 "$WORK/host.log"; }
+    got="$(cat "$WORK/host-keys.txt" 2>/dev/null || true)"
+    [[ "$got" == ci ]] && pass "keys reach the hosted client (menu, info -> C, I)" || fail "host keys: got '$got', expected 'ci'"
+    # The picture as video: same colour as a BT.709 clip of the background.
+    python3 - "$KSOCK" "$WORK/host-preview.rgb" <<'PY'
+import base64, json, socket, sys, time
+def call(req):
+    s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.sendall((json.dumps(req) + "\n").encode())
+    b = b""
+    while not b.endswith(b"\n"):
+        b += s.recv(1 << 20)
+    s.close(); return json.loads(b)
+call({"cmd": "scopes", "preview_width": 320}); time.sleep(0.6)
+p = call({"cmd": "scopes", "preview_width": 320})["preview"]
+rgb = base64.b64decode(p["rgb_b64"]); w, h = p["width"], p["height"]
+i = ((h * 3 // 4) * w + w * 3 // 4) * 3
+print("host preview colour", tuple(rgb[i:i + 3]))
+open(sys.argv[2], "w").write(" ".join(str(v) for v in rgb[i:i + 3]))
+PY
+    read -r pr pg pb <"$WORK/host-preview.rgb" || true
+    (( ${pr:-0} > 15 && ${pr:-0} < 45 && ${pg:-0} > 35 && ${pg:-0} < 65 && ${pb:-0} > 65 && ${pb:-0} < 105 )) \
+        && pass "the client's colour comes through ($pr, $pg, $pb for 32, 48, 80)" || fail "host colour: ($pr, $pg, $pb)"
+    kill "$FPID" "$KPID" 2>/dev/null; wait "$FPID" "$KPID" 2>/dev/null || true
+else
+    echo "foot not installed, or kestreld built without Wayland: skipped"
+fi
+
+# ---------------------------------------------------------------------------
 say "Bitstream audio round trip (IEC 61937)"
 for pair in ac3:ac3 dca:dts eac3:eac3; do
     enc=${pair%%:*}; ext=${pair##*:}

@@ -54,7 +54,7 @@ export const PAGES: Page[] = [
   { id: "input", title: "Input", section: "Sources", render: () => (
     <GroupsPage groups={[
       ["Source", ["input.source", "input.path", "input.loop", "input.hwdec", "input.home"]],
-      ["Kodi", ["input.kodi_display"]],
+      ["Kodi", ["input.kodi_host", "input.kodi_socket", "input.kodi_display"]],
       ["Remote", ["input.remote"]],
       ["Capture", ["input.decklink_device", "input.v4l2_device", "input.capture_signal", "input.signal_grace_s"]],
       ["Latency", ["input.game_mode"]],

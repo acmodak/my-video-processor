@@ -327,6 +327,16 @@
  "input.kodi_display": {
   "type": "string"
  },
+ "input.kodi_host": {
+  "options": [
+   "kestrel",
+   "sway"
+  ],
+  "type": "choice"
+ },
+ "input.kodi_socket": {
+  "type": "string"
+ },
  "input.loop": {
   "type": "bool"
  },
