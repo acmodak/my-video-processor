@@ -612,6 +612,9 @@
   ],
   "type": "choice"
  },
+ "scaling.upscale": {
+  "type": "bool"
+ },
  "scaling.upscaler": {
   "options": [
    "ewa_lanczossharp",

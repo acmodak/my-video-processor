@@ -1564,13 +1564,19 @@ void Engine::pick_output_rate(bool interp_on)
     rate_for_h_ = src_info_.height;
     if (!sink_ || !sink_->realtime() || !source_)
         return;
-    // Kodi's menus have no rate of their own: keep the display's current mode,
-    // so going back to the menus after a film does not switch the display.
+    DisplayMode want = choose_mode(interp_on);
+    // Kodi's menus have no rate of their own: keep the display's refresh, so
+    // going back to the menus after a film does not switch it. The size still
+    // follows Kodi's picture (1920x1080, or the configured size when
+    // upscaling): after a small film the menus must not stay at, say, 640x480.
     if (open_input_.source == "kodi") {
-        out_hz_ = sink_->mode().refresh;
-        return;
+        const DisplayMode cur = sink_->mode();
+        for (const DisplayMode &m : sink_->modes())
+            if (m.width == want.width && m.height == want.height && std::fabs(m.refresh - cur.refresh) < 0.01) {
+                want.refresh = m.refresh;
+                break;
+            }
     }
-    const DisplayMode want = choose_mode(interp_on);
     const DisplayMode cur = sink_->mode();
     if (want.width != cur.width || want.height != cur.height || std::fabs(want.refresh - cur.refresh) > 0.001)
         sink_->set_mode(want);
