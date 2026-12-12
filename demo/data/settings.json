@@ -105,6 +105,8 @@
   "home": "idle",
   "hwdec": "auto",
   "kodi_display": "/run/kestrel-kodi",
+  "kodi_host": "kestrel",
+  "kodi_socket": "/run/kestrel/kodi-wayland",
   "loop": false,
   "path": "",
   "pattern": "black_clipping",

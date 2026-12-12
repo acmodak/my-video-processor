@@ -5,6 +5,9 @@
 #include "core/cpu_work.hpp"
 #include "core/log.hpp"
 #include "io/remote_keys.hpp"
+#ifdef KESTREL_WITH_WAYLAND
+#include "io/kodi_host.hpp"
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -153,7 +156,14 @@ bool Engine::open_source()
         source_ = make_testcapture_source(a, b);
     } else if (in.source == "kodi") {
 #ifdef KESTREL_WITH_WAYLAND
-        source_ = make_kodi_source(in.kodi_display);
+        if (in.kodi_host == "kestrel") {
+            update_kodi_host();
+            if (!kodi_host_)
+                return false;
+            source_ = make_kodi_host_source(kodi_host_);
+        } else {
+            source_ = make_kodi_source(in.kodi_display);
+        }
 #else
         KLOGE("engine", "built without Wayland: no Kodi input");
         return false;
@@ -389,6 +399,7 @@ void Engine::apply_settings_if_changed()
     }
     applied_version_ = v;
     update_remote();
+    update_kodi_host();
     // Game mode: no look-ahead and no interpolation, so the picture leaves as
     // soon as it arrives. Auto: capture input above 30 fps (consoles, PCs).
     {
@@ -441,7 +452,8 @@ void Engine::apply_settings_if_changed()
         const auto &a = settings_.input, &b = open_input_;
         if (source_ && (a.source != b.source || a.path != b.path || a.decklink_device != b.decklink_device ||
                         a.v4l2_device != b.v4l2_device || a.capture_signal != b.capture_signal ||
-                        a.kodi_display != b.kodi_display))
+                        a.kodi_display != b.kodi_display || a.kodi_host != b.kodi_host ||
+                        a.kodi_socket != b.kodi_socket))
             reopen_ = true;
         // Set-up patterns are drawn at the output size for one signal.
         if (source_ && a.source == "patterns" &&
@@ -1611,6 +1623,27 @@ void Engine::update_remote()
 }
 
 // Keys go to Kodi while its menus are shown, unless Kestrel's own menu is open.
+// Kestrel hosts Kodi when input.kodi_host = kestrel and Kodi is in use (its
+// menus, or the screen to go back to): the socket exists from start-up, so
+// kestrel-kodi.service can connect whenever it starts.
+void Engine::update_kodi_host()
+{
+#ifdef KESTREL_WITH_WAYLAND
+    const auto &in = settings_.input;
+    const bool want = in.kodi_host == "kestrel" && (in.source == "kodi" || in.home == "kodi") && ctx_ && ctx_->gpu();
+    if (!want) {
+        kodi_host_.reset();
+        kodi_host_socket_.clear();
+        return;
+    }
+    if (kodi_host_ && kodi_host_socket_ == in.kodi_socket)
+        return;
+    kodi_host_.reset(); // the old socket goes first
+    kodi_host_ = make_kodi_host(in.kodi_socket, ctx_->gpu(), 1920, 1080);
+    kodi_host_socket_ = kodi_host_ ? in.kodi_socket : std::string();
+#endif
+}
+
 bool Engine::keys_to_kodi() const
 {
     return source_ && open_input_.source == "kodi" && !menu_.open();
@@ -1644,6 +1677,11 @@ void Engine::route_remote_key(const RemoteKey &k)
 // Keys / remote from the output window, the control socket and /dev/input.
 void Engine::handle_actions()
 {
+#ifdef KESTREL_WITH_WAYLAND
+    // Kodi draws at full rate only while its menus are on screen.
+    if (kodi_host_)
+        kodi_host_->set_active(source_ && open_input_.source == "kodi" && open_input_.kodi_host == "kestrel");
+#endif
     std::vector<std::string> acts, names;
     for (std::string &a : sink_->take_actions()) {
         if (a.rfind("key:", 0) == 0)

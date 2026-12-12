@@ -178,8 +178,14 @@ struct InputSettings {
     // The user's names for capture inputs, keyed by CapturePort::id
     // ("decklink:0", "v4l2:/dev/video0"), e.g. "Apple TV".
     std::map<std::string, std::string> port_names;
-    // Kodi input: the Wayland socket of the headless compositor Kodi runs in,
-    // or its runtime directory (packaging/kestrel-kodi.service).
+    // How Kodi's menus reach Kestrel. kestrel: Kestrel hosts Kodi itself (a
+    // small Wayland server on kodi_socket; Kodi's GPU buffers are used
+    // directly). sway: Kodi runs in a headless sway and its output is copied
+    // (kodi_display); does not work on NVIDIA's driver.
+    std::string kodi_host = "kestrel";
+    std::string kodi_socket = "/run/kestrel/kodi-wayland";
+    // For kodi_host = sway: the Wayland socket of the headless compositor, or
+    // its runtime directory.
     std::string kodi_display = "/run/kestrel-kodi";
     // What the screen goes back to when a film stops (remote's Stop, the end of
     // kestrel-play): idle (black) or kodi (Kodi's menus).

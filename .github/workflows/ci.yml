@@ -25,7 +25,7 @@ env:
     build-essential cmake ninja-build pkg-config
     libplacebo-dev libvulkan-dev vulkan-tools mesa-vulkan-drivers
     libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg
-    libasound2-dev nlohmann-json3-dev libx11-dev libxrandr-dev libwayland-dev libxkbcommon-dev xvfb
+    libasound2-dev nlohmann-json3-dev libx11-dev libxrandr-dev libwayland-dev libxkbcommon-dev wayland-protocols xvfb
     libass-dev fonts-dejavu-core
     python3 python3-numpy
 

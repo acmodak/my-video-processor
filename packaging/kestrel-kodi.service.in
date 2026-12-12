@@ -1,11 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Kodi inside Kestrel: Kodi runs in a headless compositor (sway) and Kestrel
-# shows its menus through the picture chain, with input.source = kodi and
-# input.home = kodi (docs/kodi.md, "Kodi inside Kestrel"). Not enabled by
-# default: sudo systemctl enable --now kestrel-kodi
+# Kodi inside Kestrel: Kestrel hosts Kodi itself (a small Wayland server on
+# /run/kestrel/kodi-wayland) and shows its menus through the picture chain,
+# with input.source = kodi and input.home = kodi (docs/kodi.md, "Kodi inside
+# Kestrel"). Kodi draws on the GPU and Kestrel uses its buffers directly; no
+# other compositor is involved. Not enabled by default:
+#   sudo systemctl enable --now kestrel-kodi
+#
+# (The older way, Kodi in a headless sway with input.kodi_host = sway, does not
+# work on NVIDIA's driver; share/kestrel/kodi/sway.conf is kept for it.)
 [Unit]
-Description=Kodi for Kestrel (headless; its menus are shown through Kestrel)
-# After kestreld, so Kestrel has the display before Kodi starts.
+Description=Kodi for Kestrel (its menus are shown through Kestrel)
+# Kestrel provides the socket Kodi connects to, and has the display first.
 After=network-online.target kestreld.service
 Wants=network-online.target
 
@@ -13,27 +18,29 @@ Wants=network-online.target
 Type=simple
 User=kestrel
 Group=kestrel
-# render: the GPU for sway and Kodi; audio: Kodi's own sounds, if wanted.
+# render: the GPU for Kodi; audio: Kodi's own sounds, if wanted.
 SupplementaryGroups=video render audio
-# Kodi and sway only draw (render node, /dev/dri/renderD*). The display nodes
-# are hidden from them: the first program to open /dev/dri/cardN gets the
-# display, and Kodi opens one while starting, which left Kestrel unable to
-# draw (VK_ERROR_INITIALIZATION_FAILED, the console stayed on screen).
+# Kodi only draws (render node, /dev/dri/renderD*). The display nodes are
+# hidden from it: the first program to open /dev/dri/cardN gets the display,
+# and Kodi opens one while starting, which left Kestrel unable to draw
+# (VK_ERROR_INITIALIZATION_FAILED, the console stayed on screen).
 InaccessiblePaths=-/dev/dri/card0 -/dev/dri/card1 -/dev/dri/card2 -/dev/dri/card3
-# The compositor's socket appears here; kestreld (same user) connects to it.
 RuntimeDirectory=kestrel-kodi
 RuntimeDirectoryMode=0750
 # Kodi's settings and library: /var/lib/kestrel/kodi/.kodi
 StateDirectory=kestrel/kodi
 Environment=HOME=/var/lib/kestrel/kodi
 Environment=XDG_RUNTIME_DIR=/run/kestrel-kodi
-Environment=WLR_BACKENDS=headless
-Environment=WLR_LIBINPUT_NO_DEVICES=1
+Environment=WAYLAND_DISPLAY=/run/kestrel/kodi-wayland
 # First start: films play through Kestrel (kestrel-play).
 # ($$ leaves the variable to the shell rather than systemd.)
 ExecStartPre=/bin/sh -c 'mkdir -p "$$HOME/.kodi/userdata" && { [ -e "$$HOME/.kodi/userdata/playercorefactory.xml" ] || cp @KESTREL_DATA_DIR@/kodi/playercorefactory.xml "$$HOME/.kodi/userdata/"; }'
-# --unsupported-gpu: sway refuses NVIDIA's driver without it (it works headless).
-ExecStart=/usr/bin/sway --unsupported-gpu -c @KESTREL_DATA_DIR@/kodi/sway.conf
+# Kestrel makes the socket once Kodi is in use (input source or "After a film"
+# = kodi); wait for it rather than fail and restart.
+ExecStartPre=/bin/sh -c 'for i in $$(seq 300); do [ -S "$$WAYLAND_DISPLAY" ] && exit 0; sleep 1; done; echo "no $$WAYLAND_DISPLAY: set Input > Source or After a film to kodi"; exit 1'
+TimeoutStartSec=330
+ExecStart=/usr/bin/kodi --windowing=wayland
+# Kodi exits when Kestrel restarts (its compositor is gone): start it again.
 Restart=always
 RestartSec=2
 

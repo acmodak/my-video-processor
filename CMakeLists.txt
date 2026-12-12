@@ -154,8 +154,28 @@ if(KESTREL_WITH_WAYLAND)
       DEPENDS ${_proto})
     list(APPEND KESTREL_APP_SOURCES ${_gen}/${_p}-client-protocol.h ${_gen}/${_p}-protocol.c)
   endforeach()
-  list(APPEND KESTREL_APP_SOURCES src/io/kodi_source.cpp)
-  list(APPEND KESTREL_APP_LIBS PkgConfig::WAYLAND_CLIENT)
+  # Kestrel hosting Kodi itself (io/kodi_host): server side of xdg-shell and
+  # linux-dmabuf, from the system's wayland-protocols.
+  pkg_check_modules(WAYLAND_SERVER REQUIRED IMPORTED_TARGET wayland-server)
+  pkg_get_variable(WL_PROTOCOLS_DIR wayland-protocols pkgdatadir)
+  if(NOT WL_PROTOCOLS_DIR)
+    message(FATAL_ERROR "wayland-protocols not found (apt install wayland-protocols)")
+  endif()
+  foreach(_p xdg-shell linux-dmabuf-v1)
+    if(_p STREQUAL "xdg-shell")
+      set(_proto ${WL_PROTOCOLS_DIR}/stable/xdg-shell/xdg-shell.xml)
+    else()
+      set(_proto ${WL_PROTOCOLS_DIR}/stable/linux-dmabuf/linux-dmabuf-v1.xml)
+    endif()
+    add_custom_command(
+      OUTPUT ${_gen}/${_p}-server-protocol.h ${_gen}/${_p}-server-code.c
+      COMMAND ${WAYLAND_SCANNER} server-header ${_proto} ${_gen}/${_p}-server-protocol.h
+      COMMAND ${WAYLAND_SCANNER} private-code ${_proto} ${_gen}/${_p}-server-code.c
+      DEPENDS ${_proto})
+    list(APPEND KESTREL_APP_SOURCES ${_gen}/${_p}-server-protocol.h ${_gen}/${_p}-server-code.c)
+  endforeach()
+  list(APPEND KESTREL_APP_SOURCES src/io/kodi_source.cpp src/io/kodi_host.cpp)
+  list(APPEND KESTREL_APP_LIBS PkgConfig::WAYLAND_CLIENT PkgConfig::WAYLAND_SERVER)
   list(APPEND KESTREL_APP_DEFS KESTREL_WITH_WAYLAND=1)
   set(KESTREL_WAYLAND_INCLUDE ${_gen})
 endif()

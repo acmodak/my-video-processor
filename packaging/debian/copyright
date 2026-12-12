@@ -54,6 +54,19 @@ License: MIT
  code that passes remote keys to Kodi is generated. Same MIT licence text as
  the wlr-screencopy entry above.
 
+Files: wayland-protocols: stable/xdg-shell/xdg-shell.xml, stable/linux-dmabuf/linux-dmabuf-v1.xml
+Copyright: 2008-2013 Kristian Høgsberg
+           2013 Rafael Antognolli
+           2013 Jasper St. Pierre
+           2010-2013 Intel Corporation
+           2015-2017 Samsung Electronics Co., Ltd
+           2015-2017 Red Hat Inc.
+           2014-2016 Collabora Ltd.
+License: MIT
+ Protocol descriptions from the system's wayland-protocols, from which the
+ code with which kestreld hosts Kodi is generated at build time. Same MIT
+ licence text as the wlr-screencopy entry above.
+
 Files: share/kestrel/ui/kestrel_ui/web/assets/barlow-*
 Copyright: 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
 License: OFL-1.1

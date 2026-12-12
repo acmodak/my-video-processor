@@ -275,7 +275,8 @@ private:
     bool first_present_ = true;
     // Capture signal: when the last frame arrived (or the input opened), and
     // whether the grace time (input.signal_grace_s) has run out since.
-    std::chrono::steady_clock::time_point last_arrival_{};
+    // From start-up too, so "no signal for N s" counts from when Kestrel started.
+    std::chrono::steady_clock::time_point last_arrival_ = std::chrono::steady_clock::now();
     std::atomic<bool> signal_lost_{false};
     bool no_signal_shown_ = false;
     void flush_frames();             // drop every queued frame and motion job
@@ -301,6 +302,11 @@ private:
     // The remote read from /dev/input (input.remote), and the keys pressed
     // while Kodi's menus were shown: their release goes to Kodi too.
     std::unique_ptr<RemoteInput> remote_;
+    // Kodi hosted by Kestrel (input.kodi_host = kestrel); lives across inputs,
+    // so Kodi stays connected while films play.
+    std::shared_ptr<class KodiHost> kodi_host_;
+    std::string kodi_host_socket_;
+    void update_kodi_host();
     std::map<int, int> kodi_down_; // key code read -> key code sent to Kodi
     void update_remote();
     bool keys_to_kodi() const;

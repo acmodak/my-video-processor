@@ -10,7 +10,7 @@ Tested on Ubuntu 24.04 / Debian 13. Needs libplacebo ≥ 6.338.
 ```sh
 sudo apt install build-essential cmake ninja-build pkg-config \
      libplacebo-dev libvulkan-dev libavformat-dev libavcodec-dev libavutil-dev \
-     libswresample-dev libasound2-dev nlohmann-json3-dev libx11-dev libxrandr-dev libwayland-dev libxkbcommon-dev python3 \
+     libswresample-dev libasound2-dev nlohmann-json3-dev libx11-dev libxrandr-dev libwayland-dev libxkbcommon-dev wayland-protocols python3 \
      libass-dev fonts-dejavu-core
 ```
 
@@ -33,7 +33,7 @@ Options:
 | `KESTREL_WITH_ALSA` | ON | audio for file playback |
 | `KESTREL_WITH_X11` | ON | fullscreen window output (shares the screen with Kodi) |
 | `KESTREL_WITH_V4L2` | ON | capture from Video4Linux2 devices (HDMI input of RK3588 boards, USB/PCIe capture cards); needs only the kernel headers |
-| `KESTREL_WITH_WAYLAND` | ON | Kodi as an input (its menus copied from a headless sway, docs/kodi.md); needs `libwayland-dev`, `libxkbcommon-dev` |
+| `KESTREL_WITH_WAYLAND` | ON | Kodi as an input: Kestrel hosts Kodi as a small Wayland server and uses its GPU buffers (docs/kodi.md); needs `libwayland-dev`, `libxkbcommon-dev`, `wayland-protocols` |
 | `KESTREL_WITH_DECKLINK` | OFF | capture; set `DECKLINK_SDK_DIR` to the Desktop Video SDK's `Linux/include` (headers only: the driver is found at run time) |
 | `KESTREL_WITH_TENSORRT` | OFF | builds the RIFE plugin `libkestrel-rife-trt.so`; needs CUDA and TensorRT (`TENSORRT_DIR`) |
 | `KESTREL_TENSORRT_STUBS` | OFF | link the plugin against stand-ins with NVIDIA's library names instead of the real libraries (package builds; set `CUDA_INCLUDE_DIR`, `KESTREL_TENSORRT_MAJOR`) |
