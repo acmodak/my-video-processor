@@ -11,7 +11,7 @@ using namespace kestrel;
 TEST(kodi_settings)
 {
     Settings d;
-    CHECK(d.input.home == "idle");
+    CHECK(d.input.home == "auto"); // Kodi's menus after a film when Kodi is connected
     CHECK(d.input.kodi_display == "/run/kestrel-kodi");
     Settings s = merge_settings(Settings{}, {{"input", {{"source", "kodi"}, {"home", "kodi"},
                                                        {"kodi_display", "/run/user/1000/wayland-1"}}}});
@@ -19,7 +19,7 @@ TEST(kodi_settings)
     CHECK(s.input.home == "kodi");
     CHECK(s.input.kodi_display == "/run/user/1000/wayland-1");
     Settings b = merge_settings(s, {{"input", {{"home", "file"}}}});
-    CHECK(b.input.home == "idle"); // only idle or kodi
+    CHECK(b.input.home == "auto"); // only auto, idle or kodi
     auto sc = settings_schema();
     CHECK(sc["input.home"]["type"] == "choice");
     CHECK(sc["input.kodi_display"]["type"] == "string");

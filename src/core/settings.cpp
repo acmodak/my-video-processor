@@ -370,7 +370,7 @@ const std::vector<Choice> &choices()
         {"input.pattern", setup_pattern_names(), [](Settings &s) { return &s.input.pattern; }},
         {"input.pattern_signal", {"sdr", "hdr10"}, [](Settings &s) { return &s.input.pattern_signal; }},
         {"input.capture_signal", {"auto", "sdr", "hdr10", "hlg"}, [](Settings &s) { return &s.input.capture_signal; }},
-        {"input.home", {"idle", "kodi"}, [](Settings &s) { return &s.input.home; }},
+        {"input.home", {"auto", "idle", "kodi"}, [](Settings &s) { return &s.input.home; }},
         {"input.kodi_host", {"kestrel", "sway"}, [](Settings &s) { return &s.input.kodi_host; }},
         {"input.remote", {"auto", "on", "off"}, [](Settings &s) { return &s.input.remote; }},
     };

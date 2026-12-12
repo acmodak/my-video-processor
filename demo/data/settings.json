@@ -102,7 +102,7 @@
   "capture_signal": "auto",
   "decklink_device": 0,
   "game_mode": "auto",
-  "home": "idle",
+  "home": "auto",
   "hwdec": "auto",
   "kodi_display": "/run/kestrel-kodi",
   "kodi_host": "kestrel",

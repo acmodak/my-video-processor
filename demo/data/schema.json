@@ -308,6 +308,7 @@
  },
  "input.home": {
   "options": [
+   "auto",
    "idle",
    "kodi"
   ],

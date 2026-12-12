@@ -1680,6 +1680,16 @@ void Engine::update_kodi_host()
 #endif
 }
 
+std::string Engine::home_source() const
+{
+    const std::string &h = pending_.input.home;
+    if (h == "kodi")
+        return "kodi";
+    if (h == "auto" && kodi_window_)
+        return "kodi";
+    return "idle";
+}
+
 bool Engine::keys_to_kodi() const
 {
     return source_ && open_input_.source == "kodi" && !menu_.open();
@@ -1717,6 +1727,7 @@ void Engine::handle_actions()
     // Kodi draws at full rate only while its menus are on screen.
     if (kodi_host_)
         kodi_host_->set_active(source_ && open_input_.source == "kodi" && open_input_.kodi_host == "kestrel");
+    kodi_window_ = kodi_host_ && kodi_host_->has_window();
 #endif
     std::vector<RemoteKey> codes;
     std::vector<std::string> acts, names;
@@ -1818,7 +1829,7 @@ void Engine::do_action(const std::string &a)
             pending_.geometry.pattern = "off";
             pending_.geometry.pattern_focus = -1;
         } else {
-            pending_.input.source = pending_.input.home == "kodi" ? "kodi" : "idle";
+            pending_.input.source = home_source();
         }
         settings_version_++;
     }
@@ -2558,6 +2569,14 @@ json Engine::handle(const json &req)
         pending_ = merge_settings(pending_, req["patch"]);
         settings_version_++;
         return {{"ok", true}, {"settings", pending_}};
+    }
+    if (cmd == "home") {
+        // Back to the home input (input.home; auto = Kodi's menus when Kodi
+        // is connected): what kestrel-play does when its film ends.
+        std::lock_guard<std::mutex> lk(settings_m_);
+        pending_.input.source = home_source();
+        settings_version_++;
+        return {{"ok", true}, {"source", pending_.input.source}};
     }
     if (cmd == "save") {
         std::string err;

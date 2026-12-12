@@ -192,8 +192,9 @@ struct InputSettings {
     // its runtime directory.
     std::string kodi_display = "/run/kestrel-kodi";
     // What the screen goes back to when a film stops (remote's Stop, the end of
-    // kestrel-play): idle (black) or kodi (Kodi's menus).
-    std::string home = "idle";
+    // kestrel-play): auto (Kodi's menus when Kodi is connected to Kestrel,
+    // else black), idle (black) or kodi (Kodi's menus).
+    std::string home = "auto";
     // The remote control read straight from /dev/input (USB IR receivers,
     // MCE remotes, keyboards): auto = with the direct display output (no
     // desktop to deliver keys), on, off.
