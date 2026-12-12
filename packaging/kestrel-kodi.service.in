@@ -35,9 +35,9 @@ Environment=WAYLAND_DISPLAY=/run/kestrel/kodi-wayland
 # First start: films play through Kestrel (kestrel-play).
 # ($$ leaves the variable to the shell rather than systemd.)
 ExecStartPre=/bin/sh -c 'mkdir -p "$$HOME/.kodi/userdata" && { [ -e "$$HOME/.kodi/userdata/playercorefactory.xml" ] || cp @KESTREL_DATA_DIR@/kodi/playercorefactory.xml "$$HOME/.kodi/userdata/"; }'
-# Kestrel makes the socket once Kodi is in use (input source or "After a film"
-# = kodi); wait for it rather than fail and restart.
-ExecStartPre=/bin/sh -c 'for i in $$(seq 300); do [ -S "$$WAYLAND_DISPLAY" ] && exit 0; sleep 1; done; echo "no $$WAYLAND_DISPLAY: set Input > Source or After a film to kodi"; exit 1'
+# Kestrel makes the socket at start-up (direct display output, Kodi runs in =
+# kestrel); wait for it rather than fail and restart.
+ExecStartPre=/bin/sh -c 'for i in $$(seq 300); do [ -S "$$WAYLAND_DISPLAY" ] && exit 0; sleep 1; done; echo "no $$WAYLAND_DISPLAY: is kestreld running, with Kodi runs in = kestrel?"; exit 1'
 TimeoutStartSec=330
 ExecStart=/usr/bin/kodi --windowing=wayland
 # Kodi exits when Kestrel restarts (its compositor is gone): start it again.

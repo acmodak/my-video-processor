@@ -1655,14 +1655,18 @@ void Engine::update_remote()
 }
 
 // Keys go to Kodi while its menus are shown, unless Kestrel's own menu is open.
-// Kestrel hosts Kodi when input.kodi_host = kestrel and Kodi is in use (its
-// menus, or the screen to go back to): the socket exists from start-up, so
-// kestrel-kodi.service can connect whenever it starts.
+// Kestrel hosts Kodi whenever input.kodi_host = kestrel, whatever the input:
+// Kodi stays connected while films and captures play. (Closing the host when
+// a film started cut Kodi off: it crashed, taking kestrel-play with it.) The
+// socket exists from start-up, so kestrel-kodi.service can connect any time.
 void Engine::update_kodi_host()
 {
 #ifdef KESTREL_WITH_WAYLAND
     const auto &in = settings_.input;
-    const bool want = in.kodi_host == "kestrel" && (in.source == "kodi" || in.home == "kodi") && ctx_ && ctx_->gpu();
+    // On the box's display always; elsewhere (tests, a window) only while Kodi
+    // is the input or the screen to go back to.
+    const bool in_use = settings_.output.sink == "display" || in.source == "kodi" || in.home == "kodi";
+    const bool want = in.kodi_host == "kestrel" && in_use && ctx_ && ctx_->gpu();
     if (!want) {
         kodi_host_.reset();
         kodi_host_socket_.clear();
