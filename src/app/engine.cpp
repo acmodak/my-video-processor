@@ -1714,6 +1714,7 @@ void Engine::handle_actions()
     if (kodi_host_)
         kodi_host_->set_active(source_ && open_input_.source == "kodi" && open_input_.kodi_host == "kestrel");
 #endif
+    std::vector<RemoteKey> codes;
     std::vector<std::string> acts, names;
     for (std::string &a : sink_->take_actions()) {
         if (a.rfind("key:", 0) == 0)
@@ -1725,6 +1726,7 @@ void Engine::handle_actions()
         std::lock_guard<std::mutex> lk(keys_m_);
         names.insert(names.end(), injected_keys_.begin(), injected_keys_.end());
         injected_keys_.clear();
+        codes.swap(injected_codes_);
     }
     for (auto &k : names) {
         // The web remote and automation keys work Kodi's menus too.
@@ -1737,6 +1739,8 @@ void Engine::handle_actions()
     }
     if (kodi_down_.size() && (!source_ || open_input_.source != "kodi"))
         kodi_down_.clear(); // Kodi's connection went with its source: nothing is held there now
+    for (const RemoteKey &k : codes)
+        route_remote_key(k);
     if (remote_)
         for (const RemoteKey &k : remote_->take())
             route_remote_key(k);
@@ -2562,6 +2566,21 @@ json Engine::handle(const json &req)
     if (cmd == "timings") {
         auto s = status_json();
         return {{"ok", true}, {"timings_ms", s["timings_ms"]}, {"counters", s["counters"]}};
+    }
+    if (cmd == "key" && req.contains("code")) {
+        // A raw key (Linux input key code), as if pressed on the remote or a
+        // keyboard: state press, release or tap (press + release). Routed like
+        // the remote: to Kodi while its menus are shown.
+        const int code = req.value("code", 0);
+        const std::string st = req.value("state", std::string("tap"));
+        if (code <= 0 || code >= 0x300 || (st != "press" && st != "release" && st != "tap"))
+            return {{"ok", false}, {"error", "code 1-767, state press | release | tap"}};
+        std::lock_guard<std::mutex> lk(keys_m_);
+        if (st != "release")
+            injected_codes_.push_back({code, 1});
+        if (st != "press")
+            injected_codes_.push_back({code, 0});
+        return {{"ok", true}};
     }
     if (cmd == "key") {
         // Remote keys from outside (web page, CEC bridge, home automation):

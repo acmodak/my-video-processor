@@ -108,8 +108,14 @@ gets ordinary key presses from Kestrel's keyboard (US layout).
 - **Kestrel's keys during a film:** arrows seek ±10 s / ±60 s, OK or
   Play/Pause pauses, Back/Esc or Stop stops (back to Kodi), Menu opens
   Kestrel's menu, Info its information page, Fast forward / Rewind ±10 s.
+- **A full keyboard works in Kodi:** Shift, Ctrl, Alt and Caps Lock are passed
+  on, so capitals, symbols and shortcuts work. (Tab is Kodi's "FullScreen"
+  key; with films playing in Kestrel it does nothing in the menus. Remap it in
+  `/var/lib/kestrel/kodi/.kodi/userdata/keymaps/keyboard.xml` if wanted.)
 - **The web UI's remote** (phone) and `/api/key` follow the same rule: Kodi's
-  menus while they are shown, Kestrel during a film.
+  menus while they are shown, Kestrel during a film. The control socket also
+  takes raw key codes: `{"cmd":"key","code":42,"state":"press"}` (`tap`,
+  `press` or `release`; codes from linux/input-event-codes.h).
 - A key held when a film starts is released in Kodi, never left stuck.
 - A **CEC adapter** (Pulse-Eight USB) still talks to Kodi directly; its keys
   reach Kodi only, not Kestrel during a film.

@@ -206,6 +206,12 @@ public:
             ::close(shared_->efd);
         if (table_fd_ >= 0)
             ::close(table_fd_);
+        if (xkb_state_)
+            xkb_state_unref(xkb_state_);
+        if (xkb_km_)
+            xkb_keymap_unref(xkb_km_);
+        if (xkb_ctx_)
+            xkb_context_unref(xkb_ctx_);
         ::unlink(path_.c_str());
     }
 
@@ -359,19 +365,35 @@ private:
 
     void make_keymap()
     {
-        xkb_context *ctx = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
+        xkb_ctx_ = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
         xkb_rule_names names{"evdev", "pc105", "us", "", ""};
-        xkb_keymap *km = ctx ? xkb_keymap_new_from_names(ctx, &names, XKB_KEYMAP_COMPILE_NO_FLAGS) : nullptr;
-        if (char *text = km ? xkb_keymap_get_as_string(km, XKB_KEYMAP_FORMAT_TEXT_V1) : nullptr) {
+        xkb_km_ = xkb_ctx_ ? xkb_keymap_new_from_names(xkb_ctx_, &names, XKB_KEYMAP_COMPILE_NO_FLAGS) : nullptr;
+        if (char *text = xkb_km_ ? xkb_keymap_get_as_string(xkb_km_, XKB_KEYMAP_FORMAT_TEXT_V1) : nullptr) {
             keymap_ = text;
             free(text);
+            xkb_state_ = xkb_state_new(xkb_km_); // Shift, Ctrl, Alt, Caps Lock as the keys go by
         } else {
             KLOGW("kodi", "cannot build a keymap (xkeyboard-config missing?): keys will not reach Kodi");
         }
-        if (km)
-            xkb_keymap_unref(km);
-        if (ctx)
-            xkb_context_unref(ctx);
+    }
+
+    // The modifier state (Shift, Ctrl, Alt, Caps Lock...) as xkb serialises it.
+    struct Mods {
+        uint32_t depressed = 0, latched = 0, locked = 0, group = 0;
+        bool operator==(const Mods &) const = default;
+    };
+    Mods mods() const
+    {
+        if (!xkb_state_)
+            return {};
+        return {xkb_state_serialize_mods(xkb_state_, XKB_STATE_MODS_DEPRESSED),
+                xkb_state_serialize_mods(xkb_state_, XKB_STATE_MODS_LATCHED),
+                xkb_state_serialize_mods(xkb_state_, XKB_STATE_MODS_LOCKED),
+                xkb_state_serialize_layout(xkb_state_, XKB_STATE_LAYOUT_EFFECTIVE)};
+    }
+    void send_mods(wl_resource *kb, const Mods &m)
+    {
+        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy_), m.depressed, m.latched, m.locked, m.group);
     }
 
     void send_keymap(wl_resource *kb)
@@ -394,17 +416,27 @@ private:
         wl_array_init(&keys);
         wl_keyboard_send_enter(kb, wl_display_next_serial(dpy_), focus_->res, &keys);
         wl_array_release(&keys);
-        wl_keyboard_send_modifiers(kb, wl_display_next_serial(dpy_), 0, 0, 0, 0);
+        send_mods(kb, mods());
     }
 
+    // A key, then the modifiers if it changed them (as compositors do), so
+    // Shift+a is "A" and Ctrl/Alt shortcuts work. Kept even without focus, so
+    // a Shift held while Kodi's window opens is still known.
     void send_key(int code, bool down)
     {
+        const Mods before = mods();
+        if (xkb_state_)
+            xkb_state_update_key(xkb_state_, xkb_keycode_t(code + 8), down ? XKB_KEY_DOWN : XKB_KEY_UP);
+        const Mods after = mods();
         if (!focus_)
             return;
         for (wl_resource *kb : keyboards_)
-            if (wl_resource_get_client(kb) == wl_resource_get_client(focus_->res))
+            if (wl_resource_get_client(kb) == wl_resource_get_client(focus_->res)) {
                 wl_keyboard_send_key(kb, wl_display_next_serial(dpy_), now_ms(), uint32_t(code),
                                      down ? WL_KEYBOARD_KEY_STATE_PRESSED : WL_KEYBOARD_KEY_STATE_RELEASED);
+                if (!(after == before))
+                    send_mods(kb, after);
+            }
     }
 
     // -- commit: a new picture from Kodi's window
@@ -1024,6 +1056,9 @@ private:
     std::vector<wl_resource *> keyboards_;
     Surface *focus_ = nullptr;
     std::string keymap_;
+    xkb_context *xkb_ctx_ = nullptr;
+    xkb_keymap *xkb_km_ = nullptr;
+    xkb_state *xkb_state_ = nullptr;
     std::vector<std::pair<uint32_t, uint64_t>> formats_;
     int table_fd_ = -1;
     dev_t render_dev_ = 0;

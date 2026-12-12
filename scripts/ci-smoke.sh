@@ -722,22 +722,30 @@ if command -v foot >/dev/null && grep -q 'kodi (hosted)' <("$K" --help 2>&1); th
     for _ in $(seq 100); do [[ -S "$HSOCK" && -S "$KSOCK" ]] && break; sleep 0.1; done
     # (foot is given the socket's name inside XDG_RUNTIME_DIR, not a full path.)
     XDG_RUNTIME_DIR="$HOST_RT" WAYLAND_DISPLAY=kodi-wayland \
-        foot -o colors.background=203050 bash -c "IFS= read -rn2 k; printf %s \"\$k\" > $WORK/host-keys.txt; sleep 60" \
+        foot -o colors.background=203050 bash -c "IFS= read -r k; printf %s \"\$k\" > $WORK/host-keys.txt; sleep 60" \
         >"$WORK/host-foot.log" 2>&1 &
     FPID=$!
     sleep 3
     python3 - "$KSOCK" <<'PY'
 import json, socket, sys, time
-for k in ("menu", "info"):
+def send(req):
     s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1])
-    s.sendall((json.dumps({"cmd": "key", "name": k}) + "\n").encode()); s.recv(4096); s.close()
-    time.sleep(0.5)
+    s.sendall((json.dumps(req) + "\n").encode()); s.recv(4096); s.close()
+    time.sleep(0.3)
+for k in ("menu", "info"):  # remote names
+    send({"cmd": "key", "name": k})
+# raw key codes, as a keyboard: Shift+a, Enter
+send({"cmd": "key", "code": 42, "state": "press"})
+send({"cmd": "key", "code": 30})
+send({"cmd": "key", "code": 42, "state": "release"})
+send({"cmd": "key", "code": 28})
 PY
     sleep 1
     grep -q "Kodi's picture 1920x1080 (shared memory)" "$WORK/host.log" && pass "the client's picture reaches the host" \
         || { fail "host: no picture from the client"; tail -5 "$WORK/host.log"; }
     got="$(cat "$WORK/host-keys.txt" 2>/dev/null || true)"
-    [[ "$got" == ci ]] && pass "keys reach the hosted client (menu, info -> C, I)" || fail "host keys: got '$got', expected 'ci'"
+    [[ "$got" == ciA ]] && pass "keys reach the hosted client (menu, info -> c, i; Shift+a -> A)" \
+        || fail "host keys: got '$got', expected 'ciA'"
     # The picture as video: same colour as a BT.709 clip of the background.
     python3 - "$KSOCK" "$WORK/host-preview.rgb" <<'PY'
 import base64, json, socket, sys, time
