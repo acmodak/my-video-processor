@@ -36,6 +36,7 @@ extern "C" {
 #include <cstring>
 #include <condition_variable>
 #include <deque>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -84,11 +85,18 @@ class Queue {
 public:
     explicit Queue(size_t cap) : cap_(cap) {}
     ~Queue() { clear(); }
-    // Returns false if aborted.
-    bool push(T *v, const std::atomic<bool> &abort)
+    // Returns false if aborted. While `may_exceed()` holds (polled: it looks at
+    // another queue), the queue may grow past its capacity up to `hard_cap`.
+    bool push(T *v, const std::atomic<bool> &abort, const std::function<bool()> &may_exceed = {},
+              size_t hard_cap = 0)
     {
         std::unique_lock<std::mutex> lk(m_);
-        cv_.wait(lk, [&] { return q_.size() < cap_ || abort; });
+        if (may_exceed) {
+            while (!(q_.size() < cap_ || abort || (q_.size() < hard_cap && may_exceed())))
+                cv_.wait_for(lk, std::chrono::milliseconds(10));
+        } else {
+            cv_.wait(lk, [&] { return q_.size() < cap_ || abort; });
+        }
         if (abort) {
             Free(&v);
             return false;
@@ -183,6 +191,11 @@ public:
         vpq_.wake();
         apq_.wake();
         vfq_.wake();
+        {
+            // A sound track still held paused (no picture yet) waits here.
+            std::lock_guard<std::mutex> lk(pause_m_);
+            pause_cv_.notify_all();
+        }
         for (std::thread *t : {&demux_, &vdec_, &adec_})
             if (t->joinable())
                 t->join();
@@ -765,7 +778,15 @@ private:
             if (pkt->stream_index == vidx_ || (pkt->stream_index == aidx_ && info_.has_audio)) {
                 c = av_packet_clone(pkt);
                 c->opaque = reinterpret_cast<void *>(intptr_t(demux_gen_));
-                (pkt->stream_index == vidx_ ? vpq_ : apq_).push(c, abort_);
+                if (pkt->stream_index == vidx_)
+                    vpq_.push(c, abort_);
+                else
+                    // The sound is held paused until the first picture, which
+                    // needs several frames. TrueHD sends ~1200 packets a second
+                    // (and remuxes often run the audio ahead): a full audio
+                    // queue must not stop the demuxer while the video is short
+                    // of packets, or the first picture never comes.
+                    apq_.push(c, abort_, [this] { return vpq_.size() < kVideoLowPackets; }, kAudioHardCap);
             }
             av_packet_unref(pkt);
         }
@@ -979,6 +1000,10 @@ private:
     int vidx_ = -1, aidx_ = -1, out_channels_ = 2;
     SourceInfo info_;
     PacketQ vpq_, apq_;
+    // Audio may overrun its queue (to kAudioHardCap: ~7 s of TrueHD, a few MB)
+    // while the video has fewer packets than this waiting.
+    static constexpr size_t kVideoLowPackets = 16;
+    static constexpr size_t kAudioHardCap = 8192;
     FrameQ vfq_;
     std::thread demux_, vdec_, adec_;
     std::atomic<bool> abort_{false};
