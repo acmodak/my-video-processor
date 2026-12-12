@@ -186,8 +186,12 @@ class ActionsTest(unittest.TestCase):
                                        {"hdr": "hdr"}), "")
         hs.server_close()
         self.assertEqual(got["http"], ("/scene?hdr=hdr", b'{"a":"hdr"}'))
-        # Nothing listening: an error, not an exception.
-        self.assertNotEqual(rm.run_action({"type": "tcp", "host": "127.0.0.1", "port": 1, "data": "x"}, {}, 0.5), "")
+        # Nothing listening: an error, not an exception. (A port bound and closed
+        # again, not port 1: something on kestrel2 accepts connections there.)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            free_port = probe.getsockname()[1]
+        self.assertNotEqual(rm.run_action({"type": "tcp", "host": "127.0.0.1", "port": free_port, "data": "x"}, {}, 0.5), "")
 
 
 class AutomationTest(unittest.TestCase):
