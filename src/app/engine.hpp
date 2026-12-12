@@ -301,6 +301,7 @@ private:
     bool osd_shown_ = false;
     std::mutex keys_m_;
     std::vector<std::string> injected_keys_; // from the control socket
+    std::vector<RemoteKey> injected_codes_;  // raw key codes from the control socket
     // The remote read from /dev/input (input.remote), and the keys pressed
     // while Kodi's menus were shown: their release goes to Kodi too.
     std::unique_ptr<RemoteInput> remote_;

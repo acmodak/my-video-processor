@@ -98,8 +98,24 @@ TEST(generator_receives_framed_patches)
 
 TEST(generator_reports_an_unreachable_host)
 {
+    // A port nothing listens on: bind one, read its number, close it. (Port 1
+    // is not safe: on kestrel2 something accepts connections there.)
+    int free_port = 0;
+    {
+        int fd = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in a{};
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t len = sizeof a;
+        if (fd >= 0 && bind(fd, reinterpret_cast<sockaddr *>(&a), sizeof a) == 0 &&
+            getsockname(fd, reinterpret_cast<sockaddr *>(&a), &len) == 0)
+            free_port = ntohs(a.sin_port);
+        if (fd >= 0)
+            close(fd);
+    }
+    CHECK(free_port > 0);
     PatternGenerator g;
-    g.configure(true, "127.0.0.1", 1); // nothing listens on port 1
+    g.configure(true, "127.0.0.1", free_port);
     for (int i = 0; i < 100 && g.last_error().empty(); i++)
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     CHECK(g.last_error().find("cannot connect") != std::string::npos);
