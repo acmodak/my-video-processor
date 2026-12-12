@@ -39,6 +39,8 @@ public:
     // A key for Kodi (Linux input key code), pressed or released.
     virtual void key(int code, bool pressed) = 0;
     // Size of Kodi's picture.
+    // Kodi's window is open and has shown a picture (Kodi is running).
+    virtual bool has_window() const = 0;
     virtual int width() const = 0;
     virtual int height() const = 0;
     virtual std::string socket_path() const = 0;

@@ -310,6 +310,10 @@ private:
     std::shared_ptr<class KodiHost> kodi_host_;
     std::string kodi_host_socket_;
     void update_kodi_host();
+    std::atomic<bool> kodi_window_{false}; // Kodi is connected to the host (for home = auto)
+    // The input to go back to after a film (input.home; auto = kodi when Kodi
+    // is connected). Call with settings_m_ held (reads pending_).
+    std::string home_source() const;
     std::map<int, int> kodi_down_; // key code read -> key code sent to Kodi
     void update_remote();
     bool keys_to_kodi() const;

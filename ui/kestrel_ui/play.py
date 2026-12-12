@@ -7,9 +7,10 @@ Made for Kodi's external-player hook (see docs/kodi.md): Kodi starts
 - Resumes where the film was stopped last time (unless --resume no).
 - Saves the position when stopped (Ctrl-C / SIGTERM / the remote's stop key,
   which the engine reports as the input going idle).
-- Puts the engine back to its home input on exit (input.home): idle (black
-  screen, so a Kodi window on the desktop shows again) or kodi (Kodi's menus
-  shown through Kestrel, docs/kodi.md "Kodi inside Kestrel").
+- Puts the engine back to its home input on exit (input.home): auto (Kodi's
+  menus when Kodi is connected to Kestrel, else black), idle (black screen, so
+  a Kodi window on the desktop shows again) or kodi (Kodi's menus shown
+  through Kestrel, docs/kodi.md "Kodi inside Kestrel").
 """
 
 import argparse
@@ -53,12 +54,25 @@ class ResumeStore:
 
 
 def home_input(engine):
-    """What the screen goes back to after the film: 'idle' or 'kodi'."""
+    """What the screen goes back to after the film, for engines without the
+    'home' command: 'idle' or 'kodi' ('auto' counts as idle there)."""
     try:
         home = engine.call("get_settings")["settings"]["input"].get("home", "idle")
     except (EngineError, KeyError, TypeError):
         return "idle"
     return home if home in ("idle", "kodi") else "idle"
+
+
+def go_home(engine, fallback):
+    """Ask the engine to go back to its home input (input.home; auto = Kodi's
+    menus when Kodi is connected). Older engines: set the input ourselves."""
+    try:
+        r = engine.call("home")
+        if isinstance(r, dict) and r.get("ok"):
+            return
+    except EngineError:
+        pass
+    engine.call("set_settings", patch={"input": {"source": fallback}})
 
 
 def play(engine, path, store, resume="auto", poll=0.25, timeout=15.0, out=sys.stderr):
@@ -111,7 +125,7 @@ def play(engine, path, store, resume="auto", poll=0.25, timeout=15.0, out=sys.st
     store.put(path, None if state == "ended" else position)
     try:
         if engine.call("status")["status"]["playback"].get("path") in (path, ""):
-            engine.call("set_settings", patch={"input": {"source": home}})
+            go_home(engine, home)
     except EngineError:
         pass
     return state

@@ -88,7 +88,7 @@ export const LABELS: Record<string, [string, string?]> = {
   "input.kodi_socket": ["Kodi socket", "Where Kestrel listens for Kodi (kodi runs in = kestrel); kestrel-kodi.service connects to /run/kestrel/kodi-wayland"],
   "input.kodi_display": ["sway compositor", "Kodi runs in = sway only: the folder (or Wayland socket) of the headless sway"],
   "input.remote": ["Remote control", "Read the remote (USB IR receiver, MCE remote, keyboard) straight from the box. auto: with the direct display output. While Kodi's menus are shown, keys go to Kodi"],
-  "input.home": ["After a film", "What the screen goes back to when a film stops: idle (black) or kodi (Kodi's menus through Kestrel)"],
+  "input.home": ["After a film", "What the screen goes back to when a film stops: auto (Kodi's menus when Kodi is connected to Kestrel, else black), idle (black) or kodi (Kodi's menus)"],
   "input.loop": ["Loop file"],
   "input.hwdec": ["Hardware decoding", "Auto tries the Nvidia decoder first, then VA-API, Vulkan and V4L2 request (ARM boards), then the CPU"],
   "audio.device": ["Audio device", "ALSA name of the HDMI output, e.g. hdmi:CARD=NVidia,DEV=0 (aplay -L lists them)"],

@@ -66,8 +66,8 @@ What Kestrel does with the menus:
 ### Set up
 
 1. Install Kodi: `sudo apt install kodi`. (No compositor is needed.)
-2. In the web UI, Input: **Source** `kodi`, **After a film** `kodi`, then
-   Save. With the direct display output Kestrel always listens for Kodi on
+2. In the web UI, Input: **Source** `kodi`, then Save. (**After a film** is
+   `auto`: back to Kodi's menus whenever Kodi is connected.) With the direct display output Kestrel always listens for Kodi on
    `/run/kestrel/kodi-wayland` (Input → Kodi; **Kodi runs in** is `kestrel`),
    and keeps it connected while films play.
 3. Start Kodi for Kestrel (it runs as the `kestrel` user, with its own

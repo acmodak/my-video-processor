@@ -16,8 +16,9 @@ from kestrel_ui.play import ResumeStore, play  # noqa: E402
 class SimEngine:
     """Plays a 'film' of `duration` seconds, `speed` times faster than real time."""
 
-    def __init__(self, duration=600.0, speed=200.0, home=None):
+    def __init__(self, duration=600.0, speed=200.0, home=None, kodi_connected=False, home_cmd=True):
         self.duration, self.speed, self.home = duration, speed, home
+        self.kodi_connected, self.home_cmd = kodi_connected, home_cmd
         self.path, self.state, self.pos = "", "idle", 0.0
         self.calls = []
         self.lock = threading.Lock()
@@ -44,6 +45,13 @@ class SimEngine:
                 else:
                     self.path, self.state = "", "idle"
                 return {"ok": True}
+            if cmd == "home" and self.home_cmd:  # the engine resolves input.home
+                h = self.home or "auto"
+                if h == "kodi" or (h == "auto" and self.kodi_connected):
+                    self.path, self.state = "", "menu"
+                    return {"ok": True, "source": "kodi"}
+                self.path, self.state = "", "idle"
+                return {"ok": True, "source": "idle"}
             if cmd == "seek":
                 self.pos = a["to"]
                 return {"ok": True}
@@ -70,12 +78,27 @@ class PlayTest(unittest.TestCase):
         self.assertEqual(play(e, self.film, self.store, poll=0.01, out=open(os.devnull, "w")), "ended")
         self.assertIsNone(self.store.get(self.film))
         self.assertFalse(any(c == "seek" for c, _ in e.calls))
-        self.assertEqual(e.calls[-1][1]["patch"]["input"]["source"], "idle")  # Kodi gets the screen back
+        self.assertEqual(e.calls[-1][0], "home")  # the engine goes back to its home input
+        self.assertEqual(e.state, "idle")  # no Kodi connected: black, a Kodi window on the desktop shows again
 
     def test_returns_to_kodi_when_kodi_is_home(self):
         e = SimEngine(duration=60, speed=600, home="kodi")
         self.assertEqual(play(e, self.film, self.store, poll=0.01, out=open(os.devnull, "w")), "ended")
-        self.assertEqual(e.calls[-1][1]["patch"]["input"]["source"], "kodi")  # Kodi's menus through Kestrel
+        self.assertEqual(e.calls[-1][0], "home")  # the engine goes home itself
+        self.assertEqual(e.state, "menu")  # Kodi's menus through Kestrel
+
+    def test_auto_home_goes_to_kodi_when_connected(self):
+        e = SimEngine(duration=60, speed=600, home="auto", kodi_connected=True)
+        play(e, self.film, self.store, poll=0.01, out=open(os.devnull, "w"))
+        self.assertEqual(e.state, "menu")
+        e = SimEngine(duration=60, speed=600, home="auto", kodi_connected=False)
+        play(e, self.film, self.store, poll=0.01, out=open(os.devnull, "w"))
+        self.assertEqual(e.state, "idle")
+
+    def test_older_engine_without_home_command(self):
+        e = SimEngine(duration=60, speed=600, home="kodi", home_cmd=False)
+        play(e, self.film, self.store, poll=0.01, out=open(os.devnull, "w"))
+        self.assertEqual(e.calls[-1][1]["patch"]["input"]["source"], "kodi")
 
     def test_stop_key_back_to_kodi_ends_play(self):
         e = SimEngine(duration=7200, speed=600, home="kodi")

@@ -304,6 +304,7 @@ public:
         shared_->wake();
     }
 
+    bool has_window() const override { return window_; }
     int width() const override { return w_; }
     int height() const override { return h_; }
     std::string socket_path() const override { return path_; }
@@ -497,6 +498,7 @@ private:
         if (!f)
             return;
         next_index_++;
+        window_ = true;
         if (focus_ != s) { // the window is shown: it gets the keys
             focus_ = s;
             for (wl_resource *kb : keyboards_)
@@ -582,6 +584,7 @@ private:
         if (s->toplevel) { // Kodi's window is gone (Kodi quit): no picture to repeat
             std::lock_guard<std::mutex> lk(s->host->q_m_);
             s->host->current_.reset();
+            s->host->window_ = false;
             KLOGI("kodi", "Kodi's window closed");
         }
         delete s;
@@ -1046,6 +1049,7 @@ private:
     std::thread thread_;
     std::atomic<bool> stop_{false};
     std::atomic<bool> active_{false};
+    std::atomic<bool> window_{false};
     std::shared_ptr<Shared> shared_ = std::make_shared<Shared>();
     // host thread
     wl_display *dpy_ = nullptr;
