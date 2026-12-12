@@ -198,6 +198,24 @@ bool standard_rate(double hz)
     return false;
 }
 
+OutputSize choose_output_size(int sw, int sh, OutputSize cfg, bool upscale, const std::vector<OutputSize> &avail)
+{
+    if (upscale || sw <= 0 || sh <= 0)
+        return cfg;
+    OutputSize best = cfg;
+    long best_area = -1;
+    for (const OutputSize &m : avail) {
+        if (m.width < sw || m.height < sh || m.width > cfg.width || m.height > cfg.height)
+            continue;
+        const long area = long(m.width) * m.height;
+        if (best_area < 0 || area < best_area) {
+            best = m;
+            best_area = area;
+        }
+    }
+    return best;
+}
+
 double choose_refresh(double src, double target, const std::vector<double> &avail)
 {
     const bool any_rate = target <= 0;

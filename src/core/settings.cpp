@@ -28,7 +28,7 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(AspectSettings, auto_detect, scr
                                                 vertical_anchor, mask_top, mask_bottom, mask_left,
                                                 mask_right, detect_threshold, detect_hold_frames,
                                                 dark_frame_nits, keep_subtitles)
-NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScalingSettings, upscaler, downscaler, antiringing,
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(ScalingSettings, upscale, upscaler, downscaler, antiringing,
                                                 deband)
 NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE_WITH_DEFAULT(InterpSettings, enabled, mode, flow_backend,
                                                 model_path, ncnn_model_path, flow_width, target_hz, strength,
@@ -546,7 +546,7 @@ json settings_schema()
         out[c.path] = {{"type", "choice"}, {"options", opts}};
     }
     for (const char *b : {"tonemap.enabled", "aspect.auto_detect", "aspect.keep_subtitles",
-                          "geometry.enabled", "scaling.deband", "interp.enabled", "interp.occlusion_mask", "calibration.lut_on_patterns",
+                          "geometry.enabled", "scaling.upscale", "scaling.deband", "interp.enabled", "interp.occlusion_mask", "calibration.lut_on_patterns",
                           "calibration.enabled", "input.loop", "server.enabled", "audio.passthrough"})
         out[b] = {{"type", "bool"}};
     for (const char *s : {"input.path", "input.v4l2_device", "input.kodi_display", "input.kodi_socket", "output.path", "interp.model_path", "interp.ncnn_model_path", "calibration.lut3d_path",

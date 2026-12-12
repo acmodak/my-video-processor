@@ -108,6 +108,10 @@ struct GeometrySettings {
 
 // Resizing to the output (libplacebo's scalers). Allowed names: settings.cpp.
 struct ScalingSettings {
+    // Off: the display is switched to the source's own size (a 1080p film is
+    // sent as 1080p; the display scales it). On: always display.width x height,
+    // the picture enlarged here with `upscaler`.
+    bool upscale = false;
     std::string upscaler = "ewa_lanczossharp"; // enlarging (e.g. 1080p film on a 4K output)
     std::string downscaler = "mitchell";       // shrinking (e.g. 4K film on a 1080p output)
     float antiringing = 0.6f;                  // 0..1: suppresses halos next to sharp edges

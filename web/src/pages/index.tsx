@@ -46,7 +46,7 @@ export const PAGES: Page[] = [
     <GroupsPage groups={[
       ["Display", ["display.output", "display.peak_nits", "display.black_nits", "display.gamma", "display.primaries"]],
       ["Mode", ["display.width", "display.height", "display.refresh_hz", "output.queue_frames"]],
-      ["Scaling", ["scaling.upscaler", "scaling.downscaler", "scaling.antiringing", "scaling.deband"]],
+      ["Scaling", ["scaling.upscale", "scaling.upscaler", "scaling.downscaler", "scaling.antiringing", "scaling.deband"]],
     ]} />) },
   { id: "geometry", title: "Geometry", section: "Screen and room", render: () => <Geometry /> },
   { id: "projector", title: "Projector", section: "Screen and room", render: () => <Projector /> },
