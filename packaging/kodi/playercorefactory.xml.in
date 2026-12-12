@@ -7,7 +7,9 @@
     <player name="Kestrel" type="ExternalPlayer" audio="false" video="true">
       <filename>@KESTREL_BIN_DIR@/kestrel-play</filename>
       <args>"{1}"</args>
-      <hidexbmc>true</hidexbmc>
+      <!-- false: Kestrel covers the screen anyway, and a Kodi that hid itself
+           ignored the keyboard after the film. -->
+      <hidexbmc>false</hidexbmc>
       <hideconsole>true</hideconsole>
       <warpcursor>none</warpcursor>
       <!-- Kodi marks a film watched only if it played at least this long (s). -->

@@ -342,6 +342,8 @@ private:
         if (h->active_ != h->was_active_) { // pace at once on a change
             h->was_active_ = h->active_;
             wl_event_source_timer_update(h->timer_, 1);
+            if (h->active_)
+                h->refocus();
         }
         return 0;
     }
@@ -423,6 +425,23 @@ private:
     // A key, then the modifiers if it changed them (as compositors do), so
     // Shift+a is "A" and Ctrl/Alt shortcuts work. Kept even without focus, so
     // a Shift held while Kodi's window opens is still known.
+    // Kodi's menus are back on screen (after a film): tell Kodi its window is
+    // the active one again and give it the keyboard afresh, as a desktop does
+    // when you switch back to a window. Kodi hides itself while an external
+    // player runs, and without this kept ignoring the keyboard afterwards.
+    void refocus()
+    {
+        if (!focus_)
+            return;
+        for (wl_resource *kb : keyboards_)
+            if (wl_resource_get_client(kb) == wl_resource_get_client(focus_->res)) {
+                wl_keyboard_send_leave(kb, wl_display_next_serial(dpy_), focus_->res);
+                focus(kb);
+            }
+        if (focus_->xdg && focus_->xdg->toplevel)
+            configure_toplevel(focus_->xdg);
+    }
+
     void send_key(int code, bool down)
     {
         const Mods before = mods();

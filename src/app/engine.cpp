@@ -1524,8 +1524,14 @@ void Engine::restart_source()
         // A file that will not open is not tried again until the input changes
         // (a capture card that is not there yet is retried every 2 s).
         failed_file_ = settings_.input.source == "file" ? settings_.input.path : std::string();
-        KLOGE("engine", "cannot open the new input; waiting for another");
+        KLOGE("engine", "cannot open the new input (%s%s%s); black until another is chosen",
+              settings_.input.source.c_str(), settings_.input.source == "file" ? ": " : "",
+              settings_.input.source == "file" ? settings_.input.path.c_str() : "");
         source_.reset();
+        // Black, not the last picture: a frozen Kodi menu looked like Kodi had
+        // stopped answering.
+        if (sink_ && sink_->realtime())
+            show_black();
         return;
     }
     applied_subs_ = settings_.subtitles;
